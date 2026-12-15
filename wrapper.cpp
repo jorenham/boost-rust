@@ -471,14 +471,16 @@ double math_zeta(double s) { return zeta(s); }
 #include <boost/math/distributions/triangular.hpp>
 #include <boost/math/distributions/uniform.hpp>
 #include <boost/math/distributions/weibull.hpp>
-#include <stdexcept>
+#include <cerrno>
 
 extern "C" {
 
 // Boost validates the parameters in the constructors of the distributions, but because of the
 // global `ignore_error` domain error policy, invalid parameters are silently accepted. So to
-// validate the parameters, the distribution is constructed with a policy that throws instead.
-using validation_policy = policies::policy<policies::domain_error<policies::throw_on_error>>;
+// validate the parameters, the distribution is constructed with a policy that sets `errno` to
+// `EDOM` instead. A throwing policy can't be used here, because MSVC then warns about unreachable
+// code (C4702) in the Boost parameter checks.
+using validation_policy = policies::policy<policies::domain_error<policies::errno_on_error>>;
 
 // Removes the parentheses of a parenthesized macro argument, i.e. `(a, b)` becomes `a, b`
 #define DIST_UNPAREN(...) __VA_ARGS__
@@ -487,12 +489,9 @@ using validation_policy = policies::policy<policies::domain_error<policies::thro
 // parenthesized parameter list, and `ARGS` the parenthesized constructor arguments
 #define DIST_VALID(name, DistType, PARAMS, ARGS) \
     bool math_dist_##name##_valid(DIST_UNPAREN PARAMS) { \
-        try { \
-            static_cast<void>(DistType<double, validation_policy> ARGS); \
-            return true; \
-        } catch (const std::domain_error&) { \
-            return false; \
-        } \
+        errno = 0; \
+        static_cast<void>(DistType<double, validation_policy> ARGS); \
+        return errno != EDOM; \
     }
 
 // Macro for distributions, where `PARAMS` is the parenthesized parameter list, and `ARGS` the
