@@ -1,6 +1,5 @@
 use super::Distribution;
 use crate::ffi;
-use core::ffi::c_uint;
 
 define_distribution! {
     /// Bernoulli distribution with success probability `p`.
@@ -9,11 +8,7 @@ define_distribution! {
     /// <https://boost.org/doc/libs/latest/libs/math/doc/html/math_toolkit/dist_ref/dists/bernoulli_dist.html>
     Bernoulli { /// Success probability (0 <= p <= 1).
                 p }
-    ffi: math_dist_bernoulli_pdf, math_dist_bernoulli_cdf, math_dist_bernoulli_cdf_c,
-         math_dist_bernoulli_quantile, math_dist_bernoulli_quantile_c, math_dist_bernoulli_mean,
-         math_dist_bernoulli_variance, math_dist_bernoulli_std_dev, math_dist_bernoulli_skewness,
-         math_dist_bernoulli_kurtosis, math_dist_bernoulli_kurtosis_excess,
-         math_dist_bernoulli_median, math_dist_bernoulli_mode
+    ffi: bernoulli
 }
 
 define_distribution! {
@@ -25,11 +20,7 @@ define_distribution! {
                n: u32,
                /// Success probability (0 <= p <= 1).
                p }
-    ffi: math_dist_binomial_pdf, math_dist_binomial_cdf, math_dist_binomial_cdf_c,
-         math_dist_binomial_quantile, math_dist_binomial_quantile_c, math_dist_binomial_mean,
-         math_dist_binomial_variance, math_dist_binomial_std_dev, math_dist_binomial_skewness,
-         math_dist_binomial_kurtosis, math_dist_binomial_kurtosis_excess, math_dist_binomial_median,
-         math_dist_binomial_mode
+    ffi: binomial
 }
 
 define_distribution! {
@@ -39,151 +30,23 @@ define_distribution! {
     /// <https://boost.org/doc/libs/latest/libs/math/doc/html/math_toolkit/dist_ref/dists/geometric_dist.html>
     Geometric { /// Success probability (0 < p <= 1).
                 p }
-    ffi: math_dist_geometric_pdf, math_dist_geometric_cdf, math_dist_geometric_cdf_c,
-         math_dist_geometric_quantile, math_dist_geometric_quantile_c, math_dist_geometric_mean,
-         math_dist_geometric_variance, math_dist_geometric_std_dev, math_dist_geometric_skewness,
-         math_dist_geometric_kurtosis, math_dist_geometric_kurtosis_excess,
-         math_dist_geometric_median, math_dist_geometric_mode
+    ffi: geometric
 }
 
-/// Hypergeometric distribution with parameters `r`, `n`, and `N`.
-///
-/// Corresponds to `boost::math::hypergeometric_distribution` in C++.
-/// <https://boost.org/doc/libs/latest/libs/math/doc/html/math_toolkit/dist_ref/dists/hypergeometric_dist.html>
-#[allow(non_snake_case)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Hypergeometric {
-    /// Number of defective items in the population.
-    pub r: u32,
-    /// Number of items sampled.
-    pub n: u32,
-    /// Total population size (N).
-    pub N: u32,
-}
-
-impl Hypergeometric {
-    /// Creates a new hypergeometric distribution.
+define_distribution! {
+    /// Hypergeometric distribution with parameters `r`, `n`, and `N`.
+    ///
+    /// Corresponds to `boost::math::hypergeometric_distribution` in C++.
+    /// <https://boost.org/doc/libs/latest/libs/math/doc/html/math_toolkit/dist_ref/dists/hypergeometric_dist.html>
     #[allow(non_snake_case)]
-    pub fn new(r: u32, n: u32, N: u32) -> Self {
-        Self { r, n, N }
-    }
-}
-
-impl Distribution for Hypergeometric {
-    fn pdf(&self, x: f64) -> f64 {
-        unsafe {
-            ffi::math_dist_hypergeometric_pdf(
-                self.r as c_uint,
-                self.n as c_uint,
-                self.N as c_uint,
-                x,
-            )
-        }
-    }
-    fn cdf(&self, x: f64) -> f64 {
-        unsafe {
-            ffi::math_dist_hypergeometric_cdf(
-                self.r as c_uint,
-                self.n as c_uint,
-                self.N as c_uint,
-                x,
-            )
-        }
-    }
-    fn cdf_c(&self, x: f64) -> f64 {
-        unsafe {
-            ffi::math_dist_hypergeometric_cdf_c(
-                self.r as c_uint,
-                self.n as c_uint,
-                self.N as c_uint,
-                x,
-            )
-        }
-    }
-    fn quantile(&self, p: f64) -> f64 {
-        unsafe {
-            ffi::math_dist_hypergeometric_quantile(
-                self.r as c_uint,
-                self.n as c_uint,
-                self.N as c_uint,
-                p,
-            )
-        }
-    }
-    fn quantile_c(&self, q: f64) -> f64 {
-        unsafe {
-            ffi::math_dist_hypergeometric_quantile_c(
-                self.r as c_uint,
-                self.n as c_uint,
-                self.N as c_uint,
-                q,
-            )
-        }
-    }
-    fn mean(&self) -> f64 {
-        unsafe {
-            ffi::math_dist_hypergeometric_mean(self.r as c_uint, self.n as c_uint, self.N as c_uint)
-        }
-    }
-    fn variance(&self) -> f64 {
-        unsafe {
-            ffi::math_dist_hypergeometric_variance(
-                self.r as c_uint,
-                self.n as c_uint,
-                self.N as c_uint,
-            )
-        }
-    }
-    fn standard_deviation(&self) -> f64 {
-        unsafe {
-            ffi::math_dist_hypergeometric_std_dev(
-                self.r as c_uint,
-                self.n as c_uint,
-                self.N as c_uint,
-            )
-        }
-    }
-    fn skewness(&self) -> f64 {
-        unsafe {
-            ffi::math_dist_hypergeometric_skewness(
-                self.r as c_uint,
-                self.n as c_uint,
-                self.N as c_uint,
-            )
-        }
-    }
-    fn kurtosis(&self) -> f64 {
-        unsafe {
-            ffi::math_dist_hypergeometric_kurtosis(
-                self.r as c_uint,
-                self.n as c_uint,
-                self.N as c_uint,
-            )
-        }
-    }
-    fn kurtosis_excess(&self) -> f64 {
-        unsafe {
-            ffi::math_dist_hypergeometric_kurtosis_excess(
-                self.r as c_uint,
-                self.n as c_uint,
-                self.N as c_uint,
-            )
-        }
-    }
-    fn median(&self) -> f64 {
-        unsafe {
-            ffi::math_dist_hypergeometric_median(
-                self.r as c_uint,
-                self.n as c_uint,
-                self.N as c_uint,
-            )
-        }
-    }
-    fn mode(&self) -> f64 {
-        unsafe {
-            ffi::math_dist_hypergeometric_mode(self.r as c_uint, self.n as c_uint, self.N as c_uint)
-        }
-    }
+    #[derive(Eq)]
+    Hypergeometric { /// Number of defective items in the population.
+                     r: u32,
+                     /// Number of items sampled.
+                     n: u32,
+                     /// Total population size (N).
+                     N: u32 }
+    ffi: hypergeometric
 }
 
 define_distribution! {
@@ -195,13 +58,7 @@ define_distribution! {
                        successes: u32,
                        /// Success probability (0 < p <= 1).
                        p }
-    ffi: math_dist_negative_binomial_pdf, math_dist_negative_binomial_cdf,
-         math_dist_negative_binomial_cdf_c, math_dist_negative_binomial_quantile,
-         math_dist_negative_binomial_quantile_c, math_dist_negative_binomial_mean,
-         math_dist_negative_binomial_variance, math_dist_negative_binomial_std_dev,
-         math_dist_negative_binomial_skewness, math_dist_negative_binomial_kurtosis,
-         math_dist_negative_binomial_kurtosis_excess, math_dist_negative_binomial_median,
-         math_dist_negative_binomial_mode
+    ffi: negative_binomial
 }
 
 define_distribution! {
@@ -211,11 +68,7 @@ define_distribution! {
     /// <https://boost.org/doc/libs/latest/libs/math/doc/html/math_toolkit/dist_ref/dists/poisson_dist.html>
     Poisson { /// Mean (expected value, lambda > 0).
               mean }
-    ffi: math_dist_poisson_pdf, math_dist_poisson_cdf, math_dist_poisson_cdf_c,
-         math_dist_poisson_quantile, math_dist_poisson_quantile_c, math_dist_poisson_mean,
-         math_dist_poisson_variance, math_dist_poisson_std_dev, math_dist_poisson_skewness,
-         math_dist_poisson_kurtosis, math_dist_poisson_kurtosis_excess, math_dist_poisson_median,
-         math_dist_poisson_mode
+    ffi: poisson
 }
 
 #[cfg(test)]
@@ -223,11 +76,11 @@ mod tests {
     use super::*;
     use crate::math::distributions::Distribution;
 
-    const EPS: f64 = 1e-12;
+    const EPS: f64 = 1e-15;
 
     #[test]
     fn test_poisson() {
-        let d = Poisson::new(4.0);
+        let d = Poisson::new(4.0).unwrap();
         assert_relative_eq!(d.mean(), 4.0, epsilon = EPS);
         assert_relative_eq!(d.variance(), 4.0, epsilon = EPS);
         // skewness = 1/sqrt(mean)
@@ -246,7 +99,7 @@ mod tests {
 
     #[test]
     fn test_binomial() {
-        let d = Binomial::new(10, 0.3);
+        let d = Binomial::new(10, 0.3).unwrap();
         assert_relative_eq!(d.mean(), 3.0, epsilon = EPS);
         assert_relative_eq!(d.variance(), 2.1, epsilon = EPS);
         // skewness = (1 - 2p) / sqrt(n*p*(1-p))
@@ -259,11 +112,17 @@ mod tests {
         // cdf_c + cdf = 1
         let cdf_3 = d.cdf(3.0);
         assert_relative_eq!(d.cdf_c(3.0), 1.0 - cdf_3, epsilon = EPS);
+        // quantiles are rounded outwards, i.e. down if p < 0.5 and up if p > 0.5
+        // cdf(1) ≈ 0.149, cdf(2) ≈ 0.383, cdf(4) ≈ 0.850, cdf(5) ≈ 0.953
+        assert_eq!(d.quantile(0.3), 1.0);
+        assert_eq!(d.quantile(0.9), 5.0);
+        assert_eq!(d.quantile_c(0.7), 1.0);
+        assert_eq!(d.quantile_c(0.1), 5.0);
     }
 
     #[test]
     fn test_bernoulli() {
-        let d = Bernoulli::new(0.7);
+        let d = Bernoulli::new(0.7).unwrap();
         assert_relative_eq!(d.mean(), 0.7, epsilon = EPS);
         // variance = p*(1-p)
         assert_relative_eq!(d.variance(), 0.21, epsilon = EPS);
@@ -280,7 +139,7 @@ mod tests {
 
     #[test]
     fn test_geometric() {
-        let d = Geometric::new(0.25);
+        let d = Geometric::new(0.25).unwrap();
         // mean = (1-p)/p
         assert_relative_eq!(d.mean(), 3.0, epsilon = EPS);
         // variance = (1-p)/p^2
@@ -299,7 +158,7 @@ mod tests {
 
     #[test]
     fn test_negative_binomial() {
-        let d = NegativeBinomial::new(5, 0.4);
+        let d = NegativeBinomial::new(5, 0.4).unwrap();
         // mean = r*(1-p)/p
         assert_relative_eq!(d.mean(), 7.5, epsilon = EPS);
         // variance = r*(1-p)/p^2
@@ -314,17 +173,34 @@ mod tests {
 
     #[test]
     fn test_hypergeometric() {
-        // r=30 defective, n=10 sampled, total=100
-        let d = Hypergeometric::new(30, 10, 100);
+        // r=30 defective, n=10 sampled, N=100 total
+        let d = Hypergeometric::new(30, 10, 100).unwrap();
         // mean = n*r/N
         assert_relative_eq!(d.mean(), 3.0, epsilon = EPS);
         // variance = n*r*(N-r)*(N-n) / (N^2*(N-1))
-        assert_relative_eq!(d.variance(), 1890000.0 / 990000.0, epsilon = EPS);
+        let expected_variance = 10.0 * 30.0 * 70.0 * 90.0 / (100.0 * 100.0 * 99.0);
+        assert_relative_eq!(d.variance(), expected_variance, epsilon = EPS);
         // CDF monotonicity
         assert!(d.cdf(2.0) < d.cdf(3.0));
         assert!(d.cdf(3.0) < d.cdf(4.0));
         // cdf_c monotonicity (reverse of cdf)
         assert!(d.cdf_c(2.0) > d.cdf_c(3.0));
         assert!(d.cdf_c(3.0) > d.cdf_c(4.0));
+    }
+
+    #[test]
+    fn test_invalid_parameters() {
+        // 0 <= p <= 1
+        assert!(Bernoulli::new(1.1).is_none());
+        assert!(Binomial::new(10, -0.1).is_none());
+        assert!(Binomial::new(10, 1.5).is_none());
+        // r <= N and n <= N
+        assert!(Hypergeometric::new(30, 10, 20).is_none());
+        assert!(Hypergeometric::new(10, 30, 20).is_none());
+        // successes > 0
+        assert!(NegativeBinomial::new(0, 0.5).is_none());
+        // mean > 0
+        assert!(Poisson::new(0.0).is_none());
+        assert!(Poisson::new(f64::NAN).is_none());
     }
 }

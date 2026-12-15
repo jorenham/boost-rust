@@ -471,116 +471,76 @@ double math_zeta(double s) { return zeta(s); }
 #include <boost/math/distributions/triangular.hpp>
 #include <boost/math/distributions/uniform.hpp>
 #include <boost/math/distributions/weibull.hpp>
+#include <stdexcept>
 
 extern "C" {
 
-// Macro for distributions with 1 parameter
-#define DIST_FNS_1(name, DistType) \
-    double math_dist_##name##_pdf(double p1, double x) { return pdf(DistType<double>(p1), x); } \
-    double math_dist_##name##_cdf(double p1, double x) { return cdf(DistType<double>(p1), x); } \
-    double math_dist_##name##_cdf_c(double p1, double x) { \
-        return cdf(complement(DistType<double>(p1), x)); \
-    } \
-    double math_dist_##name##_quantile(double p1, double p) { \
-        return quantile(DistType<double>(p1), p); \
-    } \
-    double math_dist_##name##_quantile_c(double p1, double q) { \
-        return quantile(complement(DistType<double>(p1), q)); \
-    } \
-    double math_dist_##name##_mean(double p1) { return mean(DistType<double>(p1)); } \
-    double math_dist_##name##_variance(double p1) { return variance(DistType<double>(p1)); } \
-    double math_dist_##name##_std_dev(double p1) { \
-        return standard_deviation(DistType<double>(p1)); \
-    } \
-    double math_dist_##name##_skewness(double p1) { return skewness(DistType<double>(p1)); } \
-    double math_dist_##name##_kurtosis(double p1) { return kurtosis(DistType<double>(p1)); } \
-    double math_dist_##name##_kurtosis_excess(double p1) { \
-        return kurtosis_excess(DistType<double>(p1)); \
-    } \
-    double math_dist_##name##_median(double p1) { return median(DistType<double>(p1)); } \
-    double math_dist_##name##_mode(double p1) { return mode(DistType<double>(p1)); }
+// Boost validates the parameters in the constructors of the distributions, but because of the
+// global `ignore_error` domain error policy, invalid parameters are silently accepted. So to
+// validate the parameters, the distribution is constructed with a policy that throws instead.
+using validation_policy = policies::policy<policies::domain_error<policies::throw_on_error>>;
 
-// Macro for distributions with 2 parameters
-#define DIST_FNS_2(name, DistType) \
-    double math_dist_##name##_pdf(double p1, double p2, double x) { \
-        return pdf(DistType<double>(p1, p2), x); \
-    } \
-    double math_dist_##name##_cdf(double p1, double p2, double x) { \
-        return cdf(DistType<double>(p1, p2), x); \
-    } \
-    double math_dist_##name##_cdf_c(double p1, double p2, double x) { \
-        return cdf(complement(DistType<double>(p1, p2), x)); \
-    } \
-    double math_dist_##name##_quantile(double p1, double p2, double p) { \
-        return quantile(DistType<double>(p1, p2), p); \
-    } \
-    double math_dist_##name##_quantile_c(double p1, double p2, double q) { \
-        return quantile(complement(DistType<double>(p1, p2), q)); \
-    } \
-    double math_dist_##name##_mean(double p1, double p2) { \
-        return mean(DistType<double>(p1, p2)); \
-    } \
-    double math_dist_##name##_variance(double p1, double p2) { \
-        return variance(DistType<double>(p1, p2)); \
-    } \
-    double math_dist_##name##_std_dev(double p1, double p2) { \
-        return standard_deviation(DistType<double>(p1, p2)); \
-    } \
-    double math_dist_##name##_skewness(double p1, double p2) { \
-        return skewness(DistType<double>(p1, p2)); \
-    } \
-    double math_dist_##name##_kurtosis(double p1, double p2) { \
-        return kurtosis(DistType<double>(p1, p2)); \
-    } \
-    double math_dist_##name##_kurtosis_excess(double p1, double p2) { \
-        return kurtosis_excess(DistType<double>(p1, p2)); \
-    } \
-    double math_dist_##name##_median(double p1, double p2) { \
-        return median(DistType<double>(p1, p2)); \
-    } \
-    double math_dist_##name##_mode(double p1, double p2) { return mode(DistType<double>(p1, p2)); }
+// Removes the parentheses of a parenthesized macro argument, i.e. `(a, b)` becomes `a, b`
+#define DIST_UNPAREN(...) __VA_ARGS__
 
-// Macro for distributions with 3 parameters
-#define DIST_FNS_3(name, DistType) \
-    double math_dist_##name##_pdf(double p1, double p2, double p3, double x) { \
-        return pdf(DistType<double>(p1, p2, p3), x); \
-    } \
-    double math_dist_##name##_cdf(double p1, double p2, double p3, double x) { \
-        return cdf(DistType<double>(p1, p2, p3), x); \
-    } \
-    double math_dist_##name##_cdf_c(double p1, double p2, double p3, double x) { \
-        return cdf(complement(DistType<double>(p1, p2, p3), x)); \
-    } \
-    double math_dist_##name##_quantile(double p1, double p2, double p3, double p) { \
-        return quantile(DistType<double>(p1, p2, p3), p); \
-    } \
-    double math_dist_##name##_quantile_c(double p1, double p2, double p3, double q) { \
-        return quantile(complement(DistType<double>(p1, p2, p3), q)); \
-    } \
-    double math_dist_##name##_mean(double p1, double p2, double p3) { \
-        return mean(DistType<double>(p1, p2, p3)); \
-    } \
-    double math_dist_##name##_variance(double p1, double p2, double p3) { \
-        return variance(DistType<double>(p1, p2, p3)); \
-    } \
-    double math_dist_##name##_std_dev(double p1, double p2, double p3) { \
-        return standard_deviation(DistType<double>(p1, p2, p3)); \
-    } \
-    double math_dist_##name##_skewness(double p1, double p2, double p3) { \
-        return skewness(DistType<double>(p1, p2, p3)); \
-    } \
-    double math_dist_##name##_kurtosis(double p1, double p2, double p3) { \
-        return kurtosis(DistType<double>(p1, p2, p3)); \
-    } \
-    double math_dist_##name##_kurtosis_excess(double p1, double p2, double p3) { \
-        return kurtosis_excess(DistType<double>(p1, p2, p3)); \
-    } \
-    double math_dist_##name##_median(double p1, double p2, double p3) { \
-        return median(DistType<double>(p1, p2, p3)); \
-    } \
-    double math_dist_##name##_mode(double p1, double p2, double p3) { \
-        return mode(DistType<double>(p1, p2, p3)); \
+// Macro for the parameter validation function of a distribution, where `PARAMS` is the
+// parenthesized parameter list, and `ARGS` the parenthesized constructor arguments
+#define DIST_VALID(name, DistType, PARAMS, ARGS) \
+    bool math_dist_##name##_valid(DIST_UNPAREN PARAMS) { \
+        try { \
+            static_cast<void>(DistType<double, validation_policy> ARGS); \
+            return true; \
+        } catch (const std::domain_error&) { \
+            return false; \
+        } \
     }
+
+// Macro for distributions, where `PARAMS` is the parenthesized parameter list, and `ARGS` the
+// parenthesized constructor arguments, e.g. `(unsigned p1, double p2)` and `(p1, p2)`.
+// Note that the parameter names should not clash with the `x`, `p`, and `q` function arguments.
+#define DIST_FNS(name, DistType, PARAMS, ARGS) \
+    DIST_VALID(name, DistType, PARAMS, ARGS) \
+    double math_dist_##name##_pdf(DIST_UNPAREN PARAMS, double x) { \
+        return pdf(DistType<double> ARGS, x); \
+    } \
+    double math_dist_##name##_cdf(DIST_UNPAREN PARAMS, double x) { \
+        return cdf(DistType<double> ARGS, x); \
+    } \
+    double math_dist_##name##_cdf_c(DIST_UNPAREN PARAMS, double x) { \
+        return cdf(complement(DistType<double> ARGS, x)); \
+    } \
+    double math_dist_##name##_quantile(DIST_UNPAREN PARAMS, double p) { \
+        return quantile(DistType<double> ARGS, p); \
+    } \
+    double math_dist_##name##_quantile_c(DIST_UNPAREN PARAMS, double q) { \
+        return quantile(complement(DistType<double> ARGS, q)); \
+    } \
+    double math_dist_##name##_mean(DIST_UNPAREN PARAMS) { return mean(DistType<double> ARGS); } \
+    double math_dist_##name##_variance(DIST_UNPAREN PARAMS) { \
+        return variance(DistType<double> ARGS); \
+    } \
+    double math_dist_##name##_std_dev(DIST_UNPAREN PARAMS) { \
+        return standard_deviation(DistType<double> ARGS); \
+    } \
+    double math_dist_##name##_skewness(DIST_UNPAREN PARAMS) { \
+        return skewness(DistType<double> ARGS); \
+    } \
+    double math_dist_##name##_kurtosis(DIST_UNPAREN PARAMS) { \
+        return kurtosis(DistType<double> ARGS); \
+    } \
+    double math_dist_##name##_kurtosis_excess(DIST_UNPAREN PARAMS) { \
+        return kurtosis_excess(DistType<double> ARGS); \
+    } \
+    double math_dist_##name##_median(DIST_UNPAREN PARAMS) { \
+        return median(DistType<double> ARGS); \
+    } \
+    double math_dist_##name##_mode(DIST_UNPAREN PARAMS) { return mode(DistType<double> ARGS); }
+
+// Macros for distributions with 1, 2, or 3 real-valued parameters
+#define DIST_FNS_1(name, DistType) DIST_FNS(name, DistType, (double p1), (p1))
+#define DIST_FNS_2(name, DistType) DIST_FNS(name, DistType, (double p1, double p2), (p1, p2))
+#define DIST_FNS_3(name, DistType) \
+    DIST_FNS(name, DistType, (double p1, double p2, double p3), (p1, p2, p3))
 
 // 1-parameter distributions
 DIST_FNS_1(bernoulli, bernoulli_distribution)
@@ -588,7 +548,6 @@ DIST_FNS_1(chi_squared, chi_squared_distribution)
 DIST_FNS_1(exponential, exponential_distribution)
 DIST_FNS_1(geometric, geometric_distribution)
 DIST_FNS_1(inverse_chi_squared, inverse_chi_squared_distribution)
-DIST_FNS_1(kolmogorov_smirnov, kolmogorov_smirnov_distribution)
 DIST_FNS_1(poisson, poisson_distribution)
 DIST_FNS_1(rayleigh, rayleigh_distribution)
 DIST_FNS_1(students_t, students_t_distribution)
@@ -596,8 +555,8 @@ DIST_FNS_1(students_t, students_t_distribution)
 // 2-parameter distributions
 DIST_FNS_2(arcsine, arcsine_distribution)
 DIST_FNS_2(beta, beta_distribution)
-DIST_FNS_2(binomial, binomial_distribution)
 // Cauchy: mean, variance, std_dev, skewness, kurtosis, kurtosis_excess are undefined
+DIST_VALID(cauchy, cauchy_distribution, (double p1, double p2), (p1, p2))
 double math_dist_cauchy_pdf(double p1, double p2, double x) {
     return pdf(cauchy_distribution<double>(p1, p2), x);
 }
@@ -641,7 +600,6 @@ DIST_FNS_2(inverse_gaussian, inverse_gaussian_distribution)
 DIST_FNS_2(laplace, laplace_distribution)
 DIST_FNS_2(logistic, logistic_distribution)
 DIST_FNS_2(lognormal, lognormal_distribution)
-DIST_FNS_2(negative_binomial, negative_binomial_distribution)
 DIST_FNS_2(non_central_chi_squared, non_central_chi_squared_distribution)
 DIST_FNS_2(non_central_t, non_central_t_distribution)
 DIST_FNS_2(normal, normal_distribution)
@@ -651,6 +609,12 @@ DIST_FNS_2(weibull, weibull_distribution)
 
 // 3-parameter distributions
 // Non-central beta: skewness, kurtosis, and kurtosis_excess are undefined
+DIST_VALID(
+    non_central_beta,
+    non_central_beta_distribution,
+    (double p1, double p2, double p3),
+    (p1, p2, p3)
+)
 double math_dist_non_central_beta_pdf(double p1, double p2, double p3, double x) {
     return pdf(non_central_beta_distribution<double>(p1, p2, p3), x);
 }
@@ -694,45 +658,15 @@ DIST_FNS_3(non_central_f, non_central_f_distribution)
 DIST_FNS_3(skew_normal, skew_normal_distribution)
 DIST_FNS_3(triangular, triangular_distribution)
 
-// Hypergeometric distribution (unsigned parameters)
-double math_dist_hypergeometric_pdf(unsigned r, unsigned n, unsigned N, double x) {
-    return pdf(hypergeometric_distribution<double>(r, n, N), x);
-}
-double math_dist_hypergeometric_cdf(unsigned r, unsigned n, unsigned N, double x) {
-    return cdf(hypergeometric_distribution<double>(r, n, N), x);
-}
-double math_dist_hypergeometric_quantile(unsigned r, unsigned n, unsigned N, double p) {
-    return quantile(hypergeometric_distribution<double>(r, n, N), p);
-}
-double math_dist_hypergeometric_cdf_c(unsigned r, unsigned n, unsigned N, double x) {
-    return cdf(complement(hypergeometric_distribution<double>(r, n, N), x));
-}
-double math_dist_hypergeometric_quantile_c(unsigned r, unsigned n, unsigned N, double q) {
-    return quantile(complement(hypergeometric_distribution<double>(r, n, N), q));
-}
-double math_dist_hypergeometric_mean(unsigned r, unsigned n, unsigned N) {
-    return mean(hypergeometric_distribution<double>(r, n, N));
-}
-double math_dist_hypergeometric_variance(unsigned r, unsigned n, unsigned N) {
-    return variance(hypergeometric_distribution<double>(r, n, N));
-}
-double math_dist_hypergeometric_std_dev(unsigned r, unsigned n, unsigned N) {
-    return standard_deviation(hypergeometric_distribution<double>(r, n, N));
-}
-double math_dist_hypergeometric_skewness(unsigned r, unsigned n, unsigned N) {
-    return skewness(hypergeometric_distribution<double>(r, n, N));
-}
-double math_dist_hypergeometric_kurtosis(unsigned r, unsigned n, unsigned N) {
-    return kurtosis(hypergeometric_distribution<double>(r, n, N));
-}
-double math_dist_hypergeometric_kurtosis_excess(unsigned r, unsigned n, unsigned N) {
-    return kurtosis_excess(hypergeometric_distribution<double>(r, n, N));
-}
-double math_dist_hypergeometric_median(unsigned r, unsigned n, unsigned N) {
-    return median(hypergeometric_distribution<double>(r, n, N));
-}
-double math_dist_hypergeometric_mode(unsigned r, unsigned n, unsigned N) {
-    return mode(hypergeometric_distribution<double>(r, n, N));
-}
+// Distributions with integer (unsigned) parameters
+DIST_FNS(binomial, binomial_distribution, (unsigned p1, double p2), (p1, p2))
+DIST_FNS(
+    hypergeometric,
+    hypergeometric_distribution,
+    (unsigned p1, unsigned p2, unsigned p3),
+    (p1, p2, p3)
+)
+DIST_FNS(kolmogorov_smirnov, kolmogorov_smirnov_distribution, (unsigned p1), (p1))
+DIST_FNS(negative_binomial, negative_binomial_distribution, (unsigned p1, double p2), (p1, p2))
 
 } // extern "C" distributions

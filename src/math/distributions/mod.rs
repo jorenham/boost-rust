@@ -12,11 +12,30 @@
 //! ```
 //! use boost::math::distributions::{Distribution, Normal};
 //!
-//! let normal = Normal::new(0.0, 1.0); // mean=0, std_dev=1
+//! let normal = Normal::new(0.0, 1.0).unwrap(); // mean=0, std_dev=1
 //! let density = normal.pdf(1.5);
 //! let cumulative = normal.cdf(1.5);
 //! let q = normal.quantile(0.95);
 //! ```
+//!
+//! # Parameters
+//!
+//! The `new` constructor of a distribution returns `None` if the parameters are invalid, e.g.
+//! if the scale parameter isn't positive. This is checked by the constructor of the
+//! corresponding Boost distribution, so the same rules apply as in Boost.
+//!
+//! ```
+//! use boost::math::distributions::Cauchy;
+//!
+//! assert!(Cauchy::new(0.0, 1.0).is_some());
+//! assert!(Cauchy::new(0.0, 0.0).is_none());
+//! assert!(Cauchy::new(f64::NAN, 1.0).is_none());
+//! ```
+//!
+//! The parameters are also public fields, so that they can be read and modified directly, but
+//! these aren't validated. All methods of a distribution with invalid parameters return `NaN`.
+//!
+//! # Distributions
 //!
 //! ## Continuous Distributions
 //!
@@ -61,78 +80,18 @@
 //! | [`NegativeBinomial`] | `successes`, `p`   |
 //! | [`Poisson`]          | `mean`             |
 
-/// Common interface for statistical distributions.
-///
-/// All distributions in the Boost Math library implement this trait, providing
-/// access to standard statistical functions.
-pub trait Distribution {
-    /// Probability density function (PDF) for continuous distributions,
-    /// or probability mass function (PMF) for discrete distributions.
-    fn pdf(&self, x: f64) -> f64;
-
-    /// Cumulative distribution function.
-    fn cdf(&self, x: f64) -> f64;
-
-    /// Survival function (complement of the CDF).
-    ///
-    /// Computes `1 - cdf(x)` but with greater accuracy than computing
-    /// `1.0 - self.cdf(x)` directly, especially when the result is close to zero.
-    ///
-    /// This calls Boost's `cdf(complement(dist, x))` internally.
-    fn cdf_c(&self, x: f64) -> f64;
-
-    /// Quantile function (inverse CDF).
-    ///
-    /// Returns the value `x` such that `cdf(x) == p`.
-    fn quantile(&self, p: f64) -> f64;
-
-    /// Inverse survival function.
-    ///
-    /// Returns the value `x` such that `cdf_c(x) == q`, i.e. `cdf(x) == 1 - q`.
-    /// More accurate than `quantile(1.0 - q)` when `q` is small.
-    ///
-    /// This calls Boost's `quantile(complement(dist, q))` internally.
-    fn quantile_c(&self, q: f64) -> f64;
-
-    /// Mean (expected value) of the distribution.
-    fn mean(&self) -> f64;
-
-    /// Variance of the distribution.
-    fn variance(&self) -> f64;
-
-    /// Standard deviation of the distribution.
-    fn standard_deviation(&self) -> f64;
-
-    /// Skewness of the distribution.
-    fn skewness(&self) -> f64;
-
-    /// Kurtosis of the distribution.
-    fn kurtosis(&self) -> f64;
-
-    /// Excess kurtosis of the distribution (kurtosis - 3).
-    fn kurtosis_excess(&self) -> f64;
-
-    /// Median of the distribution.
-    fn median(&self) -> f64;
-
-    /// Mode of the distribution.
-    fn mode(&self) -> f64;
-}
-
 /// Macro for defining distribution structs and their [`Distribution`] trait
 /// implementations.
 ///
 /// Each field defaults to `f64`, but a per-field type may be specified
-/// (e.g. `n: u32`) for parameters that are conceptually integer-valued. The
-/// FFI shims still take `f64`, so values are cast at the call site.
+/// (e.g. `n: u32`) for parameters that are conceptually integer-valued. The fields are passed (in
+/// order) to the FFI functions in the `ffi::$ffi` module, which are declared with the
+/// `distribution!` macro in `ffi.rs`.
 macro_rules! define_distribution {
     (
         $(#[$meta:meta])*
         $Name:ident { $($(#[$field_meta:meta])* $field:ident $(: $ty:ty)?),+ }
-        ffi: $pdf:ident, $cdf:ident, $cdf_c:ident, $quantile:ident, $quantile_c:ident,
-             $mean:ident, $variance:ident, $std_dev:ident,
-             $skewness:ident, $kurtosis:ident, $kurtosis_excess:ident,
-             $median:ident, $mode:ident
+        ffi: $ffi:ident
     ) => {
         $(#[$meta])*
         #[derive(Debug, Clone, Copy, PartialEq)]
@@ -144,51 +103,57 @@ macro_rules! define_distribution {
         }
 
         impl $Name {
-            /// Creates a new distribution instance.
-            pub fn new($($field: define_distribution!(@ty $($ty)?)),+) -> Self {
-                Self { $($field),+ }
+            /// Creates a new distribution instance, or returns `None` if the parameters are
+            /// invalid.
+            ///
+            /// The parameters are validated by the constructor of the corresponding Boost
+            /// distribution.
+            #[allow(non_snake_case)] // e.g. `Hypergeometric::N`
+            pub fn new($($field: define_distribution!(@ty $($ty)?)),+) -> Option<Self> {
+                let valid = unsafe { ffi::$ffi::valid($($field as _),+) };
+                valid.then_some(Self { $($field),+ })
             }
         }
 
         impl Distribution for $Name {
             fn pdf(&self, x: f64) -> f64 {
-                unsafe { ffi::$pdf($(self.$field as f64),+, x) }
+                unsafe { ffi::$ffi::pdf($(self.$field as _,)+ x) }
             }
             fn cdf(&self, x: f64) -> f64 {
-                unsafe { ffi::$cdf($(self.$field as f64),+, x) }
+                unsafe { ffi::$ffi::cdf($(self.$field as _,)+ x) }
             }
             fn cdf_c(&self, x: f64) -> f64 {
-                unsafe { ffi::$cdf_c($(self.$field as f64),+, x) }
+                unsafe { ffi::$ffi::cdf_c($(self.$field as _,)+ x) }
             }
             fn quantile(&self, p: f64) -> f64 {
-                unsafe { ffi::$quantile($(self.$field as f64),+, p) }
+                unsafe { ffi::$ffi::quantile($(self.$field as _,)+ p) }
             }
             fn quantile_c(&self, q: f64) -> f64 {
-                unsafe { ffi::$quantile_c($(self.$field as f64),+, q) }
+                unsafe { ffi::$ffi::quantile_c($(self.$field as _,)+ q) }
             }
             fn mean(&self) -> f64 {
-                unsafe { ffi::$mean($(self.$field as f64),+) }
+                unsafe { ffi::$ffi::mean($(self.$field as _),+) }
             }
             fn variance(&self) -> f64 {
-                unsafe { ffi::$variance($(self.$field as f64),+) }
+                unsafe { ffi::$ffi::variance($(self.$field as _),+) }
             }
             fn standard_deviation(&self) -> f64 {
-                unsafe { ffi::$std_dev($(self.$field as f64),+) }
+                unsafe { ffi::$ffi::std_dev($(self.$field as _),+) }
             }
             fn skewness(&self) -> f64 {
-                unsafe { ffi::$skewness($(self.$field as f64),+) }
+                unsafe { ffi::$ffi::skewness($(self.$field as _),+) }
             }
             fn kurtosis(&self) -> f64 {
-                unsafe { ffi::$kurtosis($(self.$field as f64),+) }
+                unsafe { ffi::$ffi::kurtosis($(self.$field as _),+) }
             }
             fn kurtosis_excess(&self) -> f64 {
-                unsafe { ffi::$kurtosis_excess($(self.$field as f64),+) }
+                unsafe { ffi::$ffi::kurtosis_excess($(self.$field as _),+) }
             }
             fn median(&self) -> f64 {
-                unsafe { ffi::$median($(self.$field as f64),+) }
+                unsafe { ffi::$ffi::median($(self.$field as _),+) }
             }
             fn mode(&self) -> f64 {
-                unsafe { ffi::$mode($(self.$field as f64),+) }
+                unsafe { ffi::$ffi::mode($(self.$field as _),+) }
             }
         }
     };
@@ -198,6 +163,8 @@ macro_rules! define_distribution {
 
 mod continuous;
 mod discrete;
+mod traits;
 
 pub use continuous::*;
 pub use discrete::*;
+pub use traits::Distribution;
