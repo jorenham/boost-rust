@@ -282,3 +282,86 @@ unsafe extern "C-unwind" {
     pub(crate) fn math_sph_hankel_1(nu: f64, x: f64, out_re: *mut f64, out_im: *mut f64);
     pub(crate) fn math_sph_hankel_2(nu: f64, x: f64, out_re: *mut f64, out_im: *mut f64);
 }
+
+// distributions
+
+/// Declares the `math_dist_{name}_*` functions of a distribution in a module `name`, e.g.
+/// `math_dist_normal_pdf` becomes `normal::pdf`. The (leading) distribution parameters are passed
+/// to the constructor of the corresponding Boost distribution.
+macro_rules! distribution {
+    ($name:ident($($param:ident: $ty:ty),+)) => {
+        pub(crate) mod $name {
+            #[allow(unused_imports)]
+            use core::ffi::c_uint;
+
+            unsafe extern "C-unwind" {
+                /// Whether the parameters are valid, according to the Boost constructor
+                #[link_name = concat!("math_dist_", stringify!($name), "_valid")]
+                pub(crate) fn valid($($param: $ty),+) -> bool;
+
+                #[link_name = concat!("math_dist_", stringify!($name), "_pdf")]
+                pub(crate) fn pdf($($param: $ty,)+ x: f64) -> f64;
+                #[link_name = concat!("math_dist_", stringify!($name), "_cdf")]
+                pub(crate) fn cdf($($param: $ty,)+ x: f64) -> f64;
+                #[link_name = concat!("math_dist_", stringify!($name), "_cdf_c")]
+                pub(crate) fn cdf_c($($param: $ty,)+ x: f64) -> f64;
+                #[link_name = concat!("math_dist_", stringify!($name), "_quantile")]
+                pub(crate) fn quantile($($param: $ty,)+ p: f64) -> f64;
+                #[link_name = concat!("math_dist_", stringify!($name), "_quantile_c")]
+                pub(crate) fn quantile_c($($param: $ty,)+ q: f64) -> f64;
+
+                #[link_name = concat!("math_dist_", stringify!($name), "_mean")]
+                pub(crate) fn mean($($param: $ty),+) -> f64;
+                #[link_name = concat!("math_dist_", stringify!($name), "_variance")]
+                pub(crate) fn variance($($param: $ty),+) -> f64;
+                #[link_name = concat!("math_dist_", stringify!($name), "_std_dev")]
+                pub(crate) fn std_dev($($param: $ty),+) -> f64;
+                #[link_name = concat!("math_dist_", stringify!($name), "_skewness")]
+                pub(crate) fn skewness($($param: $ty),+) -> f64;
+                #[link_name = concat!("math_dist_", stringify!($name), "_kurtosis")]
+                pub(crate) fn kurtosis($($param: $ty),+) -> f64;
+                #[link_name = concat!("math_dist_", stringify!($name), "_kurtosis_excess")]
+                pub(crate) fn kurtosis_excess($($param: $ty),+) -> f64;
+                #[link_name = concat!("math_dist_", stringify!($name), "_median")]
+                pub(crate) fn median($($param: $ty),+) -> f64;
+                #[link_name = concat!("math_dist_", stringify!($name), "_mode")]
+                pub(crate) fn mode($($param: $ty),+) -> f64;
+            }
+        }
+    };
+}
+
+// boost/math/distributions/{name}.hpp
+distribution!(arcsine(a: f64, b: f64));
+distribution!(bernoulli(p: f64));
+distribution!(beta(alpha: f64, beta: f64));
+distribution!(binomial(n: c_uint, p: f64));
+distribution!(cauchy(location: f64, scale: f64));
+distribution!(chi_squared(df: f64));
+distribution!(exponential(lambda: f64));
+distribution!(extreme_value(location: f64, scale: f64));
+distribution!(fisher_f(df1: f64, df2: f64));
+distribution!(gamma(shape: f64, scale: f64));
+distribution!(geometric(p: f64));
+distribution!(hypergeometric(r: c_uint, n: c_uint, N: c_uint));
+distribution!(inverse_chi_squared(df: f64));
+distribution!(inverse_gamma(shape: f64, scale: f64));
+distribution!(inverse_gaussian(mean: f64, scale: f64));
+distribution!(kolmogorov_smirnov(n: c_uint));
+distribution!(laplace(location: f64, scale: f64));
+distribution!(logistic(location: f64, scale: f64));
+distribution!(lognormal(location: f64, scale: f64));
+distribution!(negative_binomial(successes: c_uint, p: f64));
+distribution!(non_central_beta(alpha: f64, beta: f64, lambda: f64));
+distribution!(non_central_chi_squared(df: f64, lambda: f64));
+distribution!(non_central_f(df1: f64, df2: f64, lambda: f64));
+distribution!(non_central_t(df: f64, delta: f64));
+distribution!(normal(location: f64, scale: f64));
+distribution!(pareto(scale: f64, shape: f64));
+distribution!(poisson(mean: f64));
+distribution!(rayleigh(sigma: f64));
+distribution!(skew_normal(location: f64, scale: f64, shape: f64));
+distribution!(students_t(df: f64));
+distribution!(triangular(lower: f64, mode: f64, upper: f64));
+distribution!(uniform(lower: f64, upper: f64));
+distribution!(weibull(shape: f64, scale: f64));
